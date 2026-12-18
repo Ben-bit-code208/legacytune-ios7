@@ -33,12 +33,14 @@ LegacyTune_FRAMEWORKS = UIKit Foundation AVFoundation Security
 # through libSystem's re-exports alone. The patch script creates
 # usr/lib/libclosure.tbd / usr/lib/libdyld.tbd (install-names under
 # /usr/lib/system/) in the CI SDK copy so -lclosure/-ldyld find
-# them. Staying on the 11.4 SDK (deployment iOS 11.0) instead of
+# them. -lc++abi likewise: @try/@catch in LTAppDelegate emits
+# __Unwind_Resume, unresolved on arm64/11.4 (run 50342816121);
+# stub exports it, crash-log @try stays. Staying on the 11.4 SDK (deployment iOS 11.0) instead of
 # jumping to theos/sdks 14.5/16.5: those exist, but newer .tbd
 # format/headers risk breaking the clang-11 Linux toolchain for
 # one missing symbol. armv7 is unchanged and links neither.
 ifeq ($(LT_ARCH),arm64)
-LegacyTune_LIBRARIES = System closure dyld
+LegacyTune_LIBRARIES = System closure dyld c++abi
 else
 LegacyTune_LIBRARIES = System
 endif

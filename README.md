@@ -126,8 +126,10 @@ creates minimal device `.tbd` stubs for such missing re-exports in the
 throwaway CI SDK copy, listing the public GCD/blocks/CommonCrypto/
 stack-protector symbols the app references, so ld64 can resolve the
 chain (the real libraries exist on the device). The arm64 slice also
-links `-lclosure` and `-ldyld` explicitly (the script creates
-`usr/lib/libclosure.tbd` / `usr/lib/libdyld.tbd` plus their
+links `-lclosure`, `-ldyld` and `-lc++abi` explicitly (the script creates
+`usr/lib/libclosure.tbd` / `usr/lib/libdyld.tbd` /
+`usr/lib/libc++abi.tbd` (for `__Unwind_Resume` from the
+`@try`/`@catch` crash-log code) plus their
 `usr/lib/system/` counterparts), because the block runtime symbols
 and `dyld_stub_binder` (needed for lazy binding, run 50335493752)
 did not resolve through libSystem's re-exports alone in the 11.4
