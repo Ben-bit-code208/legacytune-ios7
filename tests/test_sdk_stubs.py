@@ -33,7 +33,7 @@ class TestPatchSdkStubs(unittest.TestCase):
             self.assertEqual([p.name for p in created],
                              ["liblaunch.tbd", "libclosure.tbd",
                               "libclosure.tbd", "libdyld.tbd",
-                              "libdyld.tbd"])
+                              "libdyld.tbd", "libc++abi.tbd"])
             text = created[0].read_text()
             self.assertIn("platform: ios", text)
             self.assertIn("armv7", text)
@@ -160,6 +160,13 @@ class TestPatchSdkStubs(unittest.TestCase):
                     "install-name: /usr/lib/system/libdyld.dylib", text)
                 self.assertIn("dyld_stub_binder", text)
                 self.assertIn("arm64", text)
+            # -lc++abi stub exports __Unwind_Resume for the arm64
+            # @try/@catch crash-log code (run 50342816121), without
+            # touching libSystem.
+            text = (sdk / "usr/lib/libc++abi.tbd").read_text()
+            self.assertIn("install-name: /usr/lib/libc++abi.dylib", text)
+            self.assertIn("__Unwind_Resume", text)
+            self.assertIn("arm64", text)
             # Idempotent, and libSystem still untouched afterwards.
             self.assertEqual(patch.patch_sdk(sdk), [])
             for rel in ("usr/lib/libSystem.tbd",
