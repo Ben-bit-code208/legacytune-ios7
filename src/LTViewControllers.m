@@ -65,7 +65,7 @@ static NSString *LTArtists(NSDictionary *item) {
 - (void)loadDevices {
     if (![LTSpotifyClient sharedClient].isLoggedIn) { _devices = @[]; [self.tableView reloadData]; return; }
     [[LTSpotifyClient sharedClient] devicesWithCompletion:^(id json, NSError *error) {
-        _devices = json[@"devices"] ?: @[];
+        _devices = [json isKindOfClass:[NSDictionary class]] && [json[@"devices"] isKindOfClass:[NSArray class]] ? json[@"devices"] : @[];
         if (!_selectedDeviceID && _devices.count) _selectedDeviceID = _devices[0][@"id"];
         [self.tableView reloadData];
         if (error) LTShowMessage(self, @"Connect", error.localizedDescription);
@@ -179,7 +179,7 @@ static NSString *LTArtists(NSDictionary *item) {
         [[LTPreviewPlayer sharedPlayer] playPreviewURL:_pendingTrack[@"preview_url"]];
     } else {
         [[LTSpotifyClient sharedClient] devicesWithCompletion:^(id json, NSError *error) {
-            NSArray *devices = json[@"devices"] ?: @[];
+            NSArray *devices = [json isKindOfClass:[NSDictionary class]] && [json[@"devices"] isKindOfClass:[NSArray class]] ? json[@"devices"] : @[];
             if (!devices.count) { LTShowMessage(self, @"Connect", @"No Connect device found."); return; }
             [[LTSpotifyClient sharedClient] playURI:_pendingTrack[@"uri"]
                 onDevice:devices[0][@"id"] completion:^(id j, NSError *e) {
@@ -203,7 +203,7 @@ static NSString *LTArtists(NSDictionary *item) {
 - (void)load {
     if (![LTSpotifyClient sharedClient].isLoggedIn) { _playlists = @[]; [self.tableView reloadData]; return; }
     [[LTSpotifyClient sharedClient] myPlaylistsWithCompletion:^(id json, NSError *error) {
-        _playlists = json[@"items"] ?: @[];
+        _playlists = [json isKindOfClass:[NSDictionary class]] && [json[@"items"] isKindOfClass:[NSArray class]] ? json[@"items"] : @[];
         [self.tableView reloadData];
         if (error) LTShowMessage(self, @"Library", error.localizedDescription);
     }];
