@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install YAML parser
+        run: pip install pyyaml
+
+      - name: Validate workflow YAML
+        run: |
+          python3 - <<'PY'
+          import glob, yaml
+          for path in glob.glob(".github/workflows/*.yml"):
+              with open(path) as fh:
+                  yaml.safe_load(fh)
+              print("YAML OK:", path)
+          PY
+
+      - name: Spec tests (PKCE / URL building)
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Static source checks
+        run: python3 scripts/validate.py
+
+      - name: Source lint (basic ObjC sanity)
+        run: |
+          grep -R "legacytune://callback" src README.md
+          ! grep -RInE "client_secret[[:space:]]*=[[:space:]]*['\"][^'\"]+" src Resources || exit 1
+          echo "lint OK"
+
+      - name: Package source ZIP
+        run: |
+          zip -r legacytune-ios7-source.zip . \
+            -x ".git/*" "legacytune-ios7-source.zip" "__pycache__/*" "*/__pycache__/*"
+
+      - name: Upload source artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacytune-ios7-source
+          path: legacytune-ios7-source.zip
+          retention-days: 14
