@@ -63,12 +63,24 @@ toolchain limitation, not something this repo can fix.
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on Ubuntu: Python spec
-tests (PKCE test vector, authorization/DoH URL building), static source
-checks (no secrets, no forbidden circumvention features, required files),
-YAML validation, and uploads a source ZIP as a build artifact. CI does not
-compile the iOS binary (no iOS 7 SDK on GitHub runners) - compile locally
-with Theos as above.
+Public repo: GitHub Actions (`.github/workflows/ci.yml`) runs on Ubuntu:
+Python spec tests (PKCE test vector, authorization/DoH URL building),
+static source checks (no secrets, no forbidden circumvention features,
+required files), YAML validation, and uploads a source ZIP as a build
+artifact. The public CI does not compile the iOS binary.
+
+Private build repo only: `.github/workflows/build-ipa.yml`
+(`workflow_dispatch`, Ubuntu) installs Theos plus an iPhoneOS SDK from
+theos/sdks (preferring 7.x; if no 7.x SDK is available there it falls back
+to the 9.3 SDK while keeping the iOS 7.0 deployment target and armv7),
+builds `LegacyTune.app` with the `Makefile` above, packages it as
+`Payload/LegacyTune.app` in `LegacyTune-unsigned.ipa`, and uploads the IPA
+plus build logs as artifacts.
+
+The IPA is **unsigned** (pseudo-signed with `ldid -S` only): install it on
+a jailbroken device via AppSync Unified / IPA Installer. It is not signed
+with an Apple identity and cannot be installed via the App Store or on a
+non-jailbroken device.
 
 ## Tests locally
 

@@ -7,3 +7,6 @@ __pycache__/
 # Never commit tokens or secrets
 *.token
 .env
+*.ipa
+Payload/
+logs/
