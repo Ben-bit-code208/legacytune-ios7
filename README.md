@@ -127,9 +127,12 @@ throwaway CI SDK copy, listing the public GCD/blocks/CommonCrypto/
 stack-protector symbols the app references, so ld64 can resolve the
 chain (the real libraries exist on the device). The arm64 slice also
 links `-lclosure` explicitly (the script creates
-`usr/lib/libclosure.tbd` for it and appends the block symbols to
-`libSystem.tbd` exports), because the block runtime symbols did not
-resolve through libSystem's re-exports alone in the 11.4 copy. Each leg builds `LegacyTune.app`,
+`usr/lib/libclosure.tbd` and `usr/lib/system/libclosure.tbd` stubs
+for it), because the block runtime symbols did not resolve through
+libSystem's re-exports alone in the 11.4 copy. The script never
+modifies `libSystem.tbd` itself: appending an exports block to it
+broke both slices (run 50334616260), so known symbols only ever land
+in sub-library stubs. Each leg builds `LegacyTune.app`,
 sets `MinimumOSVersion` for its slice (7.0 / 11.0), verifies the
 binary architecture, packages `Payload/LegacyTune.app` as
 `LegacyTune-armv7-unsigned.ipa` / `LegacyTune-arm64-unsigned.ipa`,
