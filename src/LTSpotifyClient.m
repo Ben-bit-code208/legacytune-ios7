@@ -9,6 +9,7 @@ static NSString * const kAccessTokenKey = @"LTAccessToken";
 static NSString * const kRefreshTokenKey = @"LTRefreshToken";
 static NSString * const kVerifierKey = @"LTPKCEVerifier";
 static NSString * const kStateKey = @"LTOAuthState";
+static NSString * const kPairServerKey = @"LTPairServerURL";
 
 static NSString *LTBase64URL(NSData *data) {
     NSString *b64 = [data base64EncodedStringWithOptions:0];
@@ -75,10 +76,7 @@ static NSString *LTRandomURLSafe(NSUInteger bytes) {
         completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
             id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
             if (!error && [json isKindOfClass:[NSDictionary class]] && json[@"access_token"]) {
-                NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-                [d setObject:json[@"access_token"] forKey:kAccessTokenKey];
-                if (json[@"refresh_token"]) [d setObject:json[@"refresh_token"] forKey:kRefreshTokenKey];
-                [d synchronize];
+                [self saveTokens:json];
             }
             dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(json, error); });
         }] resume];
@@ -109,6 +107,73 @@ static NSString *LTRandomURLSafe(NSUInteger bytes) {
     [self tokenRequestWithBody:body completion:^(id json, NSError *error) {
         if (completion) completion(!error && json[@"access_token"] != nil);
     }];
+}
+
+- (void)saveTokens:(NSDictionary *)json {
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d setObject:json[@"access_token"] forKey:kAccessTokenKey];
+    if (json[@"refresh_token"] && json[@"refresh_token"] != [NSNull null])
+        [d setObject:json[@"refresh_token"] forKey:kRefreshTokenKey];
+    [d synchronize];
+}
+- (NSString *)pairServerURL {
+    return [[NSUserDefaults standardUserDefaults] stringForKey:kPairServerKey] ?: @"";
+}
+- (void)setPairServerURL:(NSString *)url {
+    NSString *clean = [url stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
+    while ([clean hasSuffix:@"/"]) clean = [clean substringToIndex:clean.length - 1];
+    [[NSUserDefaults standardUserDefaults] setObject:clean forKey:kPairServerKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+- (void)pairPOST:(NSString *)path body:(NSDictionary *)body
+      completion:(LTJSONCompletion)completion {
+    NSString *base = self.pairServerURL;
+    if (![base hasPrefix:@"http://"] && ![base hasPrefix:@"https://"]) {
+        NSError *err = [NSError errorWithDomain:@"LegacyTune" code:-1 userInfo:
+            @{NSLocalizedDescriptionKey: @"Set the pair server URL first, e.g. http://192.168.1.10:8765"}];
+        dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, err); });
+        return;
+    }
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
+        [NSURL URLWithString:[base stringByAppendingString:path]]];
+    req.HTTPMethod = @"POST";
+    req.timeoutInterval = 15;
+    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    req.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:req
+        completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
+            id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            NSError *err = error;
+            if (!err && ![json isKindOfClass:[NSDictionary class]])
+                err = [NSError errorWithDomain:@"LegacyTune" code:-2 userInfo:
+                    @{NSLocalizedDescriptionKey: @"Pair server did not answer with JSON. Is it running?"}];
+            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(json, err); });
+        }] resume];
+}
+- (void)startPairWithCompletion:(LTJSONCompletion)completion {
+    if (!self.clientID.length) {
+        NSError *err = [NSError errorWithDomain:@"LegacyTune" code:-3 userInfo:
+            @{NSLocalizedDescriptionKey: @"Enter your Spotify Client ID first."}];
+        dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, err); });
+        return;
+    }
+    [self pairPOST:@"/pair/start"
+              body:@{@"client_id": self.clientID, @"scope": kScopes}
+        completion:completion];
+}
+- (void)pollPairDeviceCode:(NSString *)deviceCode completion:(LTJSONCompletion)completion {
+    [self pairPOST:@"/pair/poll" body:@{@"device_code": deviceCode ?: @""}
+        completion:^(id json, NSError *error) {
+            if (!error && [json[@"status"] isEqualToString:@"ready"] &&
+                [json[@"tokens"] isKindOfClass:[NSDictionary class]] &&
+                json[@"tokens"][@"access_token"]) {
+                [self saveTokens:json[@"tokens"]];
+                [[NSNotificationCenter defaultCenter]
+                    postNotificationName:@"LTAuthChanged" object:nil];
+            }
+            if (completion) completion(json, error);
+        }];
 }
 - (void)logout {
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];

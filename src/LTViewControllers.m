@@ -229,8 +229,12 @@ static NSString *LTArtists(NSDictionary *item) {
 #pragma mark - Settings
 @implementation LTSettingsViewController {
     UITextField *_clientIDField;
+    UITextField *_pairServerField;
     UITextField *_customDoHField;
     UISegmentedControl *_dohSegments;
+    NSTimer *_pairTimer;
+    NSString *_pairDeviceCode;
+    NSInteger _pairAttempts;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -242,10 +246,10 @@ static NSString *LTArtists(NSDictionary *item) {
 - (void)reload { [self.tableView reloadData]; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 3; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
-    return s == 0 ? 2 : (s == 1 ? 3 : 1);
+    return s == 0 ? 4 : (s == 1 ? 3 : 1);
 }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    return @[@"Spotify account (PKCE, no client secret)",
+    return @[@"Spotify account (PKCE, no client secret; pair = local server)",
              @"DNS-over-HTTPS (diagnostic only, not DoH3)",
              @"About"][s];
 }
@@ -264,8 +268,17 @@ static NSString *LTArtists(NSDictionary *item) {
         _clientIDField = [self fieldWithText:[LTSpotifyClient sharedClient].clientID
                                  placeholder:@"Your Spotify Client ID"];
         [cell.contentView addSubview:_clientIDField];
+    } else if (ip.section == 0 && ip.row == 1) {
+        _pairServerField = [self fieldWithText:[LTSpotifyClient sharedClient].pairServerURL
+                                   placeholder:@"Pair server, e.g. http://192.168.1.10:8765"];
+        _pairServerField.keyboardType = UIKeyboardTypeURL;
+        [cell.contentView addSubview:_pairServerField];
+    } else if (ip.section == 0 && ip.row == 2) {
+        cell.textLabel.text = _pairTimer ? @"Pair login running - tap to cancel"
+                                         : @"Pair login (local server)";
+        cell.textLabel.textColor = LTAccent();
     } else if (ip.section == 0) {
-        cell.textLabel.text = [LTSpotifyClient sharedClient].isLoggedIn ? @"Log out" : @"Log in with Spotify";
+        cell.textLabel.text = [LTSpotifyClient sharedClient].isLoggedIn ? @"Log out" : @"Log in with Spotify (browser)";
         cell.textLabel.textColor = LTAccent();
     } else if (ip.section == 1 && ip.row == 0) {
         _dohSegments = [[UISegmentedControl alloc] initWithItems:@[@"Off", @"Cloudflare", @"Google", @"Custom"]];
@@ -297,12 +310,68 @@ static NSString *LTArtists(NSDictionary *item) {
 - (BOOL)textFieldShouldReturn:(UITextField *)field { [field resignFirstResponder]; return YES; }
 - (void)textFieldDidEndEditing:(UITextField *)field {
     if (field == _clientIDField) [[LTSpotifyClient sharedClient] setClientID:field.text];
+    if (field == _pairServerField) [[LTSpotifyClient sharedClient] setPairServerURL:field.text];
     if (field == _customDoHField) [LTDoHResolver setCustomURL:field.text];
+}
+
+- (void)stopPairPolling {
+    [_pairTimer invalidate]; _pairTimer = nil; _pairDeviceCode = nil;
+    [self.tableView reloadData];
+}
+- (void)pairPollTick:(NSTimer *)timer {
+    if (++_pairAttempts > 200) { // ~10 minutes at 3s interval
+        [self stopPairPolling];
+        LTShowMessage(self, @"Pair login", @"Timed out. Start Pair login again.");
+        return;
+    }
+    [[LTSpotifyClient sharedClient] pollPairDeviceCode:_pairDeviceCode
+        completion:^(id json, NSError *error) {
+            if (!_pairTimer) return; // cancelled meanwhile
+            if (error) return;       // transient network error: keep polling
+            NSString *status = json[@"status"];
+            if ([status isEqualToString:@"ready"]) {
+                [self stopPairPolling];
+                LTShowMessage(self, @"Pair login", @"Logged in. You can stop the pair server now.");
+            } else if ([status isEqualToString:@"expired"] ||
+                       [status isEqualToString:@"error"]) {
+                [self stopPairPolling];
+                LTShowMessage(self, @"Pair login",
+                    json[@"error"] ?: @"Pair code expired. Start again.");
+            }
+        }];
+}
+- (void)startPairLogin {
+    LTSpotifyClient *client = [LTSpotifyClient sharedClient];
+    [client setClientID:_clientIDField.text];
+    [client setPairServerURL:_pairServerField.text];
+    [client startPairWithCompletion:^(id json, NSError *error) {
+        if (error || !json[@"user_code"]) {
+            LTShowMessage(self, @"Pair login",
+                error.localizedDescription ?: json[@"error"] ?: @"Pair server error.");
+            return;
+        }
+        _pairDeviceCode = json[@"device_code"];
+        _pairAttempts = 0;
+        NSTimeInterval interval = [json[@"interval"] doubleValue];
+        if (interval < 1) interval = 3;
+        _pairTimer = [NSTimer scheduledTimerWithTimeInterval:interval
+            target:self selector:@selector(pairPollTick:) userInfo:nil repeats:YES];
+        [self.tableView reloadData];
+        NSString *message = [NSString stringWithFormat:
+            @"Open this on your computer/phone browser:\n%@/pair/%@\n\n"
+            @"Then approve the Spotify login there. This app waits and "
+            @"logs in automatically.",
+            client.pairServerURL, json[@"user_code"]];
+        [[[UIAlertView alloc] initWithTitle:json[@"user_code"] message:message
+            delegate:nil cancelButtonTitle:@"Waiting..." otherButtonTitles:nil] show];
+    }];
 }
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [table deselectRowAtIndexPath:ip animated:YES];
     [self.view endEditing:YES];
-    if (ip.section == 0 && ip.row == 1) {
+    if (ip.section == 0 && ip.row == 2) {
+        if (_pairTimer) [self stopPairPolling]; else [self startPairLogin];
+    } else if (ip.section == 0 && ip.row == 3) {
         LTSpotifyClient *client = [LTSpotifyClient sharedClient];
         if (client.isLoggedIn) { [client logout]; return; }
         NSURL *url = [client authorizationURL];
