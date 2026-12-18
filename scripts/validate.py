@@ -45,7 +45,8 @@ except Exception as exc:  # noqa: BLE001
     errors.append(f"Info.plist invalid: {exc}")
 
 makefile = (ROOT / "Makefile").read_text()
-for needle in ["armv7", "arm64", "11.4", "11.0", "9.3", "7.0"]:
+for needle in ["armv7", "arm64", "11.4", "11.0", "9.3", "7.0",
+               "LegacyTune_LIBRARIES = System closure"]:
     if needle not in makefile:
         errors.append(f"Makefile missing {needle}")
 
