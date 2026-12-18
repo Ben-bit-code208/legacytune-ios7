@@ -26,7 +26,17 @@ LegacyTune_FRAMEWORKS = UIKit Foundation AVFoundation Security
 # the arm64 slice does not rely on transitive framework linkage alone.
 # scripts/patch-sdk-stubs.py supplies the missing sub-library stubs in
 # the CI SDK copy (11.4 SDK: libdispatch/libclosure/libcommonCrypto/...).
+# arm64 additionally links -lclosure explicitly: in the 11.4 copy the
+# block symbols (__Block_object_assign, __NSConcreteGlobalBlock,
+# __NSConcreteStackBlock) did not resolve through libSystem's
+# re-exports alone. The patch script creates usr/lib/libclosure.tbd
+# (install-name /usr/lib/system/libclosure.dylib) in the CI SDK copy
+# so -lclosure finds it; armv7 is unchanged and does not link it.
+ifeq ($(LT_ARCH),arm64)
+LegacyTune_LIBRARIES = System closure
+else
 LegacyTune_LIBRARIES = System
+endif
 # Explicit device target: without it the Linux toolchain clang defaults
 # can make ld64 treat the output as iOS Simulator ("building for iOS
 # Simulator, but linking in .tbd built for iOS"). The triple is derived
