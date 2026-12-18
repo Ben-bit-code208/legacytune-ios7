@@ -45,8 +45,15 @@ except Exception as exc:  # noqa: BLE001
     errors.append(f"Info.plist invalid: {exc}")
 
 makefile = (ROOT / "Makefile").read_text()
-if "armv7" not in makefile:
-    errors.append("Makefile does not pin armv7")
+for needle in ["armv7", "arm64", "11.4", "11.0", "9.3", "7.0"]:
+    if needle not in makefile:
+        errors.append(f"Makefile missing {needle}")
+
+workflow = (ROOT / ".github/workflows/build-ipa.yml").read_text()
+for needle in ["matrix", "LegacyTune-armv7-unsigned",
+               "LegacyTune-arm64-unsigned", "MinimumOSVersion"]:
+    if needle not in workflow:
+        errors.append(f"build-ipa.yml missing {needle}")
 
 client = (ROOT / "src/LTSpotifyClient.m").read_text()
 for needle in ["code_challenge_method=S256", "legacytune://callback",
