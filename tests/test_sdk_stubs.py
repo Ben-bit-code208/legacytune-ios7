@@ -39,6 +39,54 @@ class TestPatchSdkStubs(unittest.TestCase):
             # Idempotent: second run creates nothing.
             self.assertEqual(patch.patch_sdk(sdk), [])
 
+    def test_missing_sublibs_get_known_symbols(self):
+        # Regression: 11.4 SDK arm64 link failed with Undefined symbols
+        # (_CC_SHA256, __Block_object_assign, ___stack_chk_fail,
+        # _dispatch_async, ...) because generated stubs were empty.
+        with tempfile.TemporaryDirectory() as tmp:
+            sdk = pathlib.Path(tmp)
+            make_sdk(sdk, "re-exports:\n  - libraries: "
+                          "[ /usr/lib/system/libdispatch.dylib, "
+                          "/usr/lib/system/libclosure.dylib, "
+                          "/usr/lib/system/libcommonCrypto.dylib, "
+                          "/usr/lib/system/libsystem_c.dylib ]\n")
+            created = {p.name: p.read_text() for p in patch.patch_sdk(sdk)}
+            self.assertIn("_dispatch_async", created["libdispatch.tbd"])
+            self.assertIn("__dispatch_main_q", created["libdispatch.tbd"])
+            self.assertIn("_dispatch_once", created["libdispatch.tbd"])
+            self.assertIn("__Block_object_assign",
+                          created["libclosure.tbd"])
+            self.assertIn("__NSConcreteGlobalBlock",
+                          created["libclosure.tbd"])
+            self.assertIn("__NSConcreteStackBlock",
+                          created["libclosure.tbd"])
+            self.assertIn("_CC_SHA256", created["libcommonCrypto.tbd"])
+            self.assertIn("___stack_chk_fail",
+                          created["libsystem_c.tbd"])
+            self.assertIn("___stack_chk_guard",
+                          created["libsystem_c.tbd"])
+            for text in created.values():
+                self.assertIn("arm64", text)
+
+    def test_existing_stripped_stub_is_augmented(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sdk = pathlib.Path(tmp)
+            make_sdk(sdk, "[ /usr/lib/system/libdispatch.dylib ]\n",
+                     extra_files=[])
+            stub = sdk / "usr/lib/system/libdispatch.tbd"
+            stub.parent.mkdir(parents=True, exist_ok=True)
+            stub.write_text(
+                "--- !tapi-tbd-v1\narchs: [ arm64 ]\nplatform: ios\n"
+                "install-name: /usr/lib/system/libdispatch.dylib\n"
+                "exports:\n  - archs: [ arm64 ]\n"
+                "    symbols: [ ]\n...\n")
+            patch.patch_sdk(sdk)
+            text = stub.read_text()
+            self.assertIn("_dispatch_async", text)
+            # Idempotent: no duplicate symbols on second run.
+            patch.patch_sdk(sdk)
+            self.assertEqual(stub.read_text().count("_dispatch_async"), 1)
+
     def test_no_stub_when_library_present(self):
         with tempfile.TemporaryDirectory() as tmp:
             sdk = pathlib.Path(tmp)
