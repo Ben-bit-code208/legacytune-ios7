@@ -20,7 +20,7 @@ class BuildMatrixTest(unittest.TestCase):
         for needle in ["ARCHS ?= armv7", "LT_ARCH", "arm64",
                        "LT_SDK ?= 11.4", "LT_DEPLOYMENT ?= 11.0",
                        "LT_SDK ?= 9.3", "LT_DEPLOYMENT ?= 7.0",
-                       "LegacyTune_LIBRARIES = System closure",
+                       "LegacyTune_LIBRARIES = System closure dyld",
                        "$(LT_ARCH)-apple-ios$(LT_DEPLOYMENT)"]:
             self.assertIn(needle, mk)
 

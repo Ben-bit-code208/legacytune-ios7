@@ -32,7 +32,8 @@ class TestPatchSdkStubs(unittest.TestCase):
             created = patch.patch_sdk(sdk)
             self.assertEqual([p.name for p in created],
                              ["liblaunch.tbd", "libclosure.tbd",
-                              "libclosure.tbd"])
+                              "libclosure.tbd", "libdyld.tbd",
+                              "libdyld.tbd"])
             text = created[0].read_text()
             self.assertIn("platform: ios", text)
             self.assertIn("armv7", text)
@@ -148,6 +149,16 @@ class TestPatchSdkStubs(unittest.TestCase):
                 self.assertIn("__Block_object_assign", text)
                 self.assertIn("__NSConcreteGlobalBlock", text)
                 self.assertIn("__NSConcreteStackBlock", text)
+                self.assertIn("arm64", text)
+            # -ldyld stubs export dyld_stub_binder (run 50335493752:
+            # arm64 ld failed "symbol dyld_stub_binder not found,
+            # needed lazy binding _CC_SHA256" on the 11.4 SDK).
+            for rel in ("usr/lib/libdyld.tbd",
+                        "usr/lib/system/libdyld.tbd"):
+                text = (sdk / rel).read_text()
+                self.assertIn(
+                    "install-name: /usr/lib/system/libdyld.dylib", text)
+                self.assertIn("dyld_stub_binder", text)
                 self.assertIn("arm64", text)
             # Idempotent, and libSystem still untouched afterwards.
             self.assertEqual(patch.patch_sdk(sdk), [])
