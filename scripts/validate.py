@@ -46,7 +46,8 @@ except Exception as exc:  # noqa: BLE001
 
 makefile = (ROOT / "Makefile").read_text()
 for needle in ["armv7", "arm64", "11.4", "11.0", "9.3", "7.0",
-               "LegacyTune_LIBRARIES = System closure"]:
+               "LegacyTune_LIBRARIES = System closure dyld",
+               "dyld_stub_binder"]:
     if needle not in makefile:
         errors.append(f"Makefile missing {needle}")
 
