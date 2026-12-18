@@ -9,6 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 REQUIRED = [
     "README.md", "LICENSE", "Makefile", "control",
     "Resources/Info.plist", ".github/workflows/ci.yml",
+    ".github/workflows/build-ipa.yml", "scripts/patch-sdk-stubs.py",
     "src/main.m", "src/LTAppDelegate.m", "src/LTSpotifyClient.m",
     "src/LTDoHResolver.m", "src/LTViewControllers.m",
 ]
