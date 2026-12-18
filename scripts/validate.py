@@ -11,6 +11,7 @@ REQUIRED = [
     "Resources/Info.plist", ".github/workflows/ci.yml",
     ".github/workflows/build-ipa.yml", "scripts/patch-sdk-stubs.py",
     "src/main.m", "src/LTAppDelegate.m", "src/LTSpotifyClient.m",
+    "pair-server/pair_server.py", "pair-server/README.md",
     "src/LTDoHResolver.m", "src/LTViewControllers.m",
 ]
 # Patterns that must never appear (secrets / circumvention implementations).
@@ -49,6 +50,7 @@ if "armv7" not in makefile:
 
 client = (ROOT / "src/LTSpotifyClient.m").read_text()
 for needle in ["code_challenge_method=S256", "legacytune://callback",
+               "/pair/start", "/pair/poll",
                "accounts.spotify.com/authorize", "api.spotify.com/v1"]:
     if needle not in client:
         errors.append(f"LTSpotifyClient.m missing {needle}")
