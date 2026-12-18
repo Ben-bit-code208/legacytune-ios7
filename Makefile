@@ -21,6 +21,12 @@ include $(THEOS)/makefiles/common.mk
 APPLICATION_NAME = LegacyTune
 LegacyTune_FILES = $(wildcard src/*.m)
 LegacyTune_FRAMEWORKS = UIKit Foundation AVFoundation Security
+# GCD, blocks runtime, CommonCrypto and the stack protector all live in
+# libSystem (via its re-exported sub-libraries); link it explicitly so
+# the arm64 slice does not rely on transitive framework linkage alone.
+# scripts/patch-sdk-stubs.py supplies the missing sub-library stubs in
+# the CI SDK copy (11.4 SDK: libdispatch/libclosure/libcommonCrypto/...).
+LegacyTune_LIBRARIES = System
 # Explicit device target: without it the Linux toolchain clang defaults
 # can make ld64 treat the output as iOS Simulator ("building for iOS
 # Simulator, but linking in .tbd built for iOS"). The triple is derived

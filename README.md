@@ -120,10 +120,12 @@ installs Theos plus its device SDK from theos/sdks (armv7: iPhoneOS
 9.3 SDK, deployment iOS 7.0; arm64: iPhoneOS 11.4 SDK, deployment
 iOS 11.0). Some SDK copies miss re-exported system libraries (the 9.3
 `libSystem.tbd` re-exports `/usr/lib/system/liblaunch.dylib`, which is
-missing from that SDK copy); `scripts/patch-sdk-stubs.py` creates
-minimal device `.tbd` stubs for such missing re-exports in the
-throwaway CI SDK copy so ld64 can resolve the chain (the real
-libraries exist on the device). Each leg builds `LegacyTune.app`,
+missing from that SDK copy; the 11.4 copy also lacks libdispatch,
+libclosure, libcommonCrypto and friends); `scripts/patch-sdk-stubs.py`
+creates minimal device `.tbd` stubs for such missing re-exports in the
+throwaway CI SDK copy, listing the public GCD/blocks/CommonCrypto/
+stack-protector symbols the app references, so ld64 can resolve the
+chain (the real libraries exist on the device). Each leg builds `LegacyTune.app`,
 sets `MinimumOSVersion` for its slice (7.0 / 11.0), verifies the
 binary architecture, packages `Payload/LegacyTune.app` as
 `LegacyTune-armv7-unsigned.ipa` / `LegacyTune-arm64-unsigned.ipa`,
