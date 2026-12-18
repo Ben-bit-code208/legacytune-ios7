@@ -30,7 +30,9 @@ class TestPatchSdkStubs(unittest.TestCase):
                           "/usr/lib/libc++.dylib ]\n",
                      extra_files=["usr/lib/libc++.tbd"])
             created = patch.patch_sdk(sdk)
-            self.assertEqual([p.name for p in created], ["liblaunch.tbd"])
+            self.assertEqual([p.name for p in created],
+                             ["liblaunch.tbd", "libclosure.tbd",
+                              "libclosure.tbd"])
             text = created[0].read_text()
             self.assertIn("platform: ios", text)
             self.assertIn("armv7", text)
@@ -92,7 +94,44 @@ class TestPatchSdkStubs(unittest.TestCase):
             sdk = pathlib.Path(tmp)
             make_sdk(sdk, "[ /usr/lib/system/liblaunch.dylib ]\n",
                      extra_files=["usr/lib/system/liblaunch.dylib"])
+            created = patch.patch_sdk(sdk)
+            # No liblaunch stub, only the always-created closure stubs.
+            self.assertNotIn("liblaunch.tbd", [p.name for p in created])
             self.assertEqual(patch.patch_sdk(sdk), [])
+
+    def test_block_symbols_in_libsystem_and_lclosure_stub(self):
+        # Regression: arm64 run 50333660660, only block symbols stayed
+        # undefined. -lclosure needs usr/lib/libclosure.tbd and
+        # libSystem.tbd itself must export the block symbols.
+        with tempfile.TemporaryDirectory() as tmp:
+            sdk = pathlib.Path(tmp)
+            make_sdk(sdk,
+                     "--- !tapi-tbd-v1\narchs: [ armv7, arm64 ]\n"
+                     "platform: ios\n"
+                     "install-name: /usr/lib/libSystem.B.dylib\n"
+                     "exports:\n  - archs: [ armv7 ]\n"
+                     "    symbols: [ _printf ]\n...\n")
+            patch.patch_sdk(sdk)
+            libsystem = (sdk / "usr/lib/libSystem.tbd").read_text()
+            for symbol in ("__Block_object_assign",
+                           "__NSConcreteGlobalBlock",
+                           "__NSConcreteStackBlock"):
+                self.assertIn(symbol, libsystem)
+            self.assertIn("arm64", libsystem)
+            for rel in ("usr/lib/libclosure.tbd",
+                        "usr/lib/system/libclosure.tbd"):
+                text = (sdk / rel).read_text()
+                self.assertIn(
+                    "install-name: /usr/lib/system/libclosure.dylib",
+                    text)
+                self.assertIn("__Block_object_assign", text)
+                self.assertIn("__NSConcreteGlobalBlock", text)
+                self.assertIn("arm64", text)
+            # Idempotent: no duplicate block exports, nothing created.
+            self.assertEqual(patch.patch_sdk(sdk), [])
+            libsystem = (sdk / "usr/lib/libSystem.tbd").read_text()
+            self.assertEqual(libsystem.count("__NSConcreteGlobalBlock"), 1)
+            self.assertEqual(libsystem.count("__Block_object_assign"), 1)
 
 
 if __name__ == "__main__":
