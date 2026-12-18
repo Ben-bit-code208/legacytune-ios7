@@ -13,6 +13,8 @@ REQUIRED = [
     "src/main.m", "src/LTAppDelegate.m", "src/LTSpotifyClient.m",
     "pair-server/pair_server.py", "pair-server/README.md",
     "src/LTDoHResolver.m", "src/LTViewControllers.m",
+    "entitlements.plist", "Resources/Icon.png", "Resources/Icon@2x.png",
+    "Resources/Icon-60@2x.png", "Resources/Default-568h@2x.png",
 ]
 # Patterns that must never appear (secrets / circumvention implementations).
 FORBIDDEN = [
@@ -41,6 +43,11 @@ try:
     schemes = plist["CFBundleURLTypes"][0]["CFBundleURLSchemes"]
     assert "legacytune" in schemes, "legacytune URL scheme missing"
     assert plist["MinimumOSVersion"] == "7.0"
+    assert plist["CFBundleIcons"]["CFBundlePrimaryIcon"]["CFBundleIconFiles"]
+    with open(ROOT / "entitlements.plist", "rb") as fh:
+        ent = plistlib.load(fh)
+    assert ent["application-identifier"] == plist["CFBundleIdentifier"]
+    assert ent["get-task-allow"] is True
 except Exception as exc:  # noqa: BLE001
     errors.append(f"Info.plist invalid: {exc}")
 
