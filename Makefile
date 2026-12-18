@@ -55,8 +55,13 @@ LegacyTune_LDFLAGS = -target $(LT_ARCH)-apple-ios$(LT_DEPLOYMENT) \
 	-miphoneos-version-min=$(LT_DEPLOYMENT)
 LegacyTune_INSTALL_PATH = /Applications
 LegacyTune_RESOURCE_DIRS = Resources
-# Pseudo-sign only (ldid -S): the IPA stays unsigned for AppSync/jailbroken
-# devices. No Apple signing identity, no App Store build.
-LegacyTune_CODESIGN_FLAGS = -S
+# Pseudo-sign with entitlements (ldid -S<file> -I<bundle-id>): the IPA
+# stays unsigned for AppSync/jailbroken devices, but the signature must
+# carry application-identifier/get-task-allow/keychain-access-groups
+# matching the bundle id. Bare "ldid -S" produced identifier
+# "LegacyTune.<hash>.unsigned" with no entitlements blob; on iOS 7 the
+# app installed via AppSync but was killed instantly on launch
+# (sandbox/amfid), with no icon shown. No Apple identity, no App Store.
+LegacyTune_CODESIGN_FLAGS = -S$(THEOS_PROJECT_DIR)/entitlements.plist -Icom.ben-bit-code208.legacytune
 
 include $(THEOS_MAKE_PATH)/application.mk
