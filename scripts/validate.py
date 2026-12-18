@@ -53,14 +53,15 @@ except Exception as exc:  # noqa: BLE001
 
 makefile = (ROOT / "Makefile").read_text()
 for needle in ["armv7", "arm64", "11.4", "11.0", "9.3", "7.0",
-               "LegacyTune_LIBRARIES = System closure dyld",
+               "LegacyTune_LIBRARIES = System closure dyld c++abi",
                "dyld_stub_binder"]:
     if needle not in makefile:
         errors.append(f"Makefile missing {needle}")
 
 workflow = (ROOT / ".github/workflows/build-ipa.yml").read_text()
 for needle in ["matrix", "LegacyTune-armv7-unsigned",
-               "LegacyTune-arm64-unsigned", "MinimumOSVersion"]:
+               "LegacyTune-arm64-unsigned", "MinimumOSVersion",
+               "GITHUB_PATH", "command -v ldid"]:
     if needle not in workflow:
         errors.append(f"build-ipa.yml missing {needle}")
 
