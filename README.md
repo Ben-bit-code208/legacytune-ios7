@@ -46,9 +46,12 @@ the Keychain is a known TODO). Never commit tokens or a client secret.
 
 ## Build (Theos, armv7 / iOS 7)
 
-Requirements: a jailbroken iOS 7 device for testing, Theos, and an
-iPhoneOS 7.x SDK in Theos (modern Xcode SDKs dropped armv7/iOS 7 targets,
-so a current Mac/Xcode alone will not build this).
+Requirements: a jailbroken iOS 7 device for testing, Theos, and a device
+iPhoneOS SDK in Theos. theos/sdks has no 7.x SDK; its oldest device SDK
+is 9.3, which still has armv7 stubs, so we compile against the 9.3 SDK
+with an iOS 7.0 deployment target. Modern Xcode SDKs dropped armv7, so a
+current Mac/Xcode alone will not build this. Never use an
+iPhoneSimulator SDK for this build.
 
 ```sh
 export THEOS=/path/to/theos
@@ -70,10 +73,16 @@ required files), YAML validation, and uploads a source ZIP as a build
 artifact. The public CI does not compile the iOS binary.
 
 Private build repo only: `.github/workflows/build-ipa.yml`
-(`workflow_dispatch`, Ubuntu) installs Theos plus an iPhoneOS SDK from
-theos/sdks (preferring 7.x; if no 7.x SDK is available there it falls back
-to the 9.3 SDK while keeping the iOS 7.0 deployment target and armv7),
-builds `LegacyTune.app` with the `Makefile` above, packages it as
+(`workflow_dispatch`, Ubuntu) installs Theos plus the iPhoneOS 9.3 device
+SDK from theos/sdks (oldest available there; deployment target stays
+iOS 7.0, arch armv7, explicit `-target armv7-apple-ios7.0` in the
+`Makefile` so the linker does not treat the output as a simulator
+binary). The 9.3 SDK's `libSystem.tbd` re-exports
+`/usr/lib/system/liblaunch.dylib`, which is missing from that SDK copy;
+`scripts/patch-sdk-stubs.py` creates minimal device `.tbd` stubs for such
+missing re-exports in the throwaway CI SDK copy so ld64 can resolve the
+chain (the real libraries exist on the device). It then builds
+`LegacyTune.app`, verifies the binary is armv7, packages it as
 `Payload/LegacyTune.app` in `LegacyTune-unsigned.ipa`, and uploads the IPA
 plus build logs as artifacts.
 
