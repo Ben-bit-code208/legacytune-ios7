@@ -44,6 +44,33 @@ Settings offer DoH Off / Cloudflare / Google / Custom URL. Honest scope:
 Tokens are stored in the app's `NSUserDefaults` in this MVP (moving them to
 the Keychain is a known TODO). Never commit tokens or a client secret.
 
+## Alternative login: local pair server
+
+If the in-app browser redirect is unreliable on iOS 7, use the local
+pair server in `pair-server/` (Python standard library only, no
+dependencies). It recreates the device-pair pattern legally with your
+own Client ID and PKCE: the app shows an 8-character code, you approve
+the Spotify login in a browser on your computer/phone, and the app
+polls the server and receives the tokens once. Tokens stay in the
+server's RAM only; stop the server right after logging in.
+
+```sh
+python3 pair-server/pair_server.py --redirect-uri http://127.0.0.1:8765/callback
+```
+
+In LegacyTune > Settings, set **Pair server** to
+`http://<LAN-IP-of-that-machine>:8765` and tap **Pair login (local
+server)**. Register the redirect URI in the Spotify Dashboard exactly
+as used, e.g. `http://127.0.0.1:8765/callback` when the browser runs
+on the same machine as the server (loopback is the plain-HTTP form
+Spotify accepts). Full details and LAN safety notes:
+`pair-server/README.md`. Never port-forward the pair server.
+
+GitHub Pages cannot replace it: static hosting can only display a
+callback code, it cannot exchange the code for tokens or hold pair
+sessions for polling, so a tiny local backend is the way.
+
+
 ## Build (Theos, armv7 / iOS 7)
 
 Requirements: a jailbroken iOS 7 device for testing, Theos, and a device
