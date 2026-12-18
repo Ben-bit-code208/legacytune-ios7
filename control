@@ -1,0 +1,9 @@
+Package: com.ben-bit-code208.legacytune
+Name: LegacyTune
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Unofficial legacy Spotify Web API client for iOS 7. Not affiliated with Spotify.
+Maintainer: Ben-bit-code208
+Author: Ben-bit-code208
+Section: Multimedia
+Depends: firmware (>= 7.0), firmware (<< 8.0)

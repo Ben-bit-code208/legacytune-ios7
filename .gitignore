@@ -1,0 +1,9 @@
+.theos/
+packages/
+*.deb
+*.zip
+__pycache__/
+.DS_Store
+# Never commit tokens or secrets
+*.token
+.env
