@@ -1,9 +1,19 @@
-# LegacyTune - Theos build for jailbroken iOS 7 / armv7 devices.
-# theos/sdks has no iPhoneOS 7.x SDK; its oldest device SDK is 9.3, so we
-# compile against the 9.3 SDK headers/stubs with an iOS 7.0 deployment
-# target. Modern Xcode SDKs dropped armv7 and will not build this.
+# LegacyTune - Theos build for jailbroken iOS devices.
+# Two supported slices, built separately (see build-ipa.yml matrix):
+#   armv7: iOS 7.0 deployment, iPhoneOS 9.3 SDK (theos/sdks has no 7.x
+#          SDK; 9.3 is its oldest device SDK and still has armv7 stubs)
+#   arm64: iOS 11.0 deployment, iPhoneOS 11.4 SDK from theos/sdks
+# Modern Xcode SDKs dropped armv7 and will not build the armv7 slice.
 ARCHS ?= armv7
-TARGET ?= iphone:clang:9.3:7.0
+LT_ARCH := $(firstword $(ARCHS))
+ifeq ($(LT_ARCH),arm64)
+LT_SDK ?= 11.4
+LT_DEPLOYMENT ?= 11.0
+else
+LT_SDK ?= 9.3
+LT_DEPLOYMENT ?= 7.0
+endif
+TARGET ?= iphone:clang:$(LT_SDK):$(LT_DEPLOYMENT)
 INSTALL_TARGET_PROCESSES = LegacyTune
 
 include $(THEOS)/makefiles/common.mk
@@ -13,12 +23,15 @@ LegacyTune_FILES = $(wildcard src/*.m)
 LegacyTune_FRAMEWORKS = UIKit Foundation AVFoundation Security
 # Explicit device target: without it the Linux toolchain clang defaults
 # can make ld64 treat the output as iOS Simulator ("building for iOS
-# Simulator, but linking in .tbd built for iOS"). armv7-apple-ios7.0 is a
-# physical-device triple; -miphoneos-version-min pins the deployment
-# target to iOS 7.0 even though the SDK is 9.3.
+# Simulator, but linking in .tbd built for iOS"). The triple is derived
+# from ARCHS so armv7 stays armv7-apple-ios7.0 and arm64 becomes
+# arm64-apple-ios11.0; -miphoneos-version-min pins the deployment target
+# even though the SDK is newer.
 LegacyTune_CFLAGS = -fobjc-arc -Wno-deprecated-declarations \
-	-target armv7-apple-ios7.0 -miphoneos-version-min=7.0
-LegacyTune_LDFLAGS = -target armv7-apple-ios7.0 -miphoneos-version-min=7.0
+	-target $(LT_ARCH)-apple-ios$(LT_DEPLOYMENT) \
+	-miphoneos-version-min=$(LT_DEPLOYMENT)
+LegacyTune_LDFLAGS = -target $(LT_ARCH)-apple-ios$(LT_DEPLOYMENT) \
+	-miphoneos-version-min=$(LT_DEPLOYMENT)
 LegacyTune_INSTALL_PATH = /Applications
 LegacyTune_RESOURCE_DIRS = Resources
 # Pseudo-sign only (ldid -S): the IPA stays unsigned for AppSync/jailbroken

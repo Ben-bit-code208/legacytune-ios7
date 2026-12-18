@@ -1,7 +1,19 @@
 # LegacyTune
 
-Unofficial Spotify Web API client for jailbroken iOS 7 devices (armv7, e.g.
-iPhone 4), written in Objective-C/UIKit. Maintainer: Ben-bit-code208.
+Unofficial Spotify Web API client for jailbroken iOS devices, written in
+Objective-C/UIKit. Maintainer: Ben-bit-code208.
+
+## Supported spectrum
+
+- **iOS 7-10, armv7** (e.g. iPhone 4): `LegacyTune-armv7-unsigned.ipa`,
+  iOS 7.0 deployment target.
+- **iOS 11+, arm64**: `LegacyTune-arm64-unsigned.ipa`, iOS 11.0
+  deployment target.
+- **iOS 5/6**: experimental only, not built. It would need a custom
+  TLS 1.2 stack and API backports; no IPA is produced for it.
+- **iOS 1-4**: not possible. Those systems lack TLS 1.2 / modern
+  certificates and the APIs the Spotify Web API login needs, so the
+  API will not talk to them regardless of app code.
 
 **Disclaimer:** LegacyTune is not affiliated with, endorsed by, or sponsored
 by Spotify. It contains no Spotify code, logos, or other Spotify assets.
@@ -71,25 +83,28 @@ callback code, it cannot exchange the code for tokens or hold pair
 sessions for polling, so a tiny local backend is the way.
 
 
-## Build (Theos, armv7 / iOS 7)
+## Build (Theos, armv7 / arm64)
 
-Requirements: a jailbroken iOS 7 device for testing, Theos, and a device
+Requirements: a jailbroken device for testing, Theos, and a device
 iPhoneOS SDK in Theos. theos/sdks has no 7.x SDK; its oldest device SDK
-is 9.3, which still has armv7 stubs, so we compile against the 9.3 SDK
-with an iOS 7.0 deployment target. Modern Xcode SDKs dropped armv7, so a
-current Mac/Xcode alone will not build this. Never use an
-iPhoneSimulator SDK for this build.
+is 9.3, which still has armv7 stubs, so the armv7 slice compiles
+against the 9.3 SDK with an iOS 7.0 deployment target. The arm64 slice
+uses the iPhoneOS 11.4 SDK with an iOS 11.0 deployment target. Modern
+Xcode SDKs dropped armv7, so a current Mac/Xcode alone will not build
+the armv7 slice. Never use an iPhoneSimulator SDK for these builds.
 
 ```sh
 export THEOS=/path/to/theos
 make clean
-make package        # builds .deb for iphoneos-arm
-make install        # optional: install to a device via THEOS_DEVICE_IP
+make ARCHS=armv7 package   # iOS 7-10 slice
+make clean
+make ARCHS=arm64 package   # iOS 11+ slice
 ```
 
-The `Makefile` pins `ARCHS = armv7` and deployment target iOS 7.0. If your
-Theos SDK is newer, expect to patch SDK availability checks; that is a
-toolchain limitation, not something this repo can fix.
+The `Makefile` derives SDK, deployment target and the explicit
+`-target <arch>-apple-ios<deployment>` triple from `ARCHS` (default
+`armv7`), so the linker does not treat the output as a simulator
+binary.
 
 ## CI
 
@@ -100,20 +115,22 @@ required files), YAML validation, and uploads a source ZIP as a build
 artifact. The public CI does not compile the iOS binary.
 
 Private build repo only: `.github/workflows/build-ipa.yml`
-(`workflow_dispatch`, Ubuntu) installs Theos plus the iPhoneOS 9.3 device
-SDK from theos/sdks (oldest available there; deployment target stays
-iOS 7.0, arch armv7, explicit `-target armv7-apple-ios7.0` in the
-`Makefile` so the linker does not treat the output as a simulator
-binary). The 9.3 SDK's `libSystem.tbd` re-exports
-`/usr/lib/system/liblaunch.dylib`, which is missing from that SDK copy;
-`scripts/patch-sdk-stubs.py` creates minimal device `.tbd` stubs for such
-missing re-exports in the throwaway CI SDK copy so ld64 can resolve the
-chain (the real libraries exist on the device). It then builds
-`LegacyTune.app`, verifies the binary is armv7, packages it as
-`Payload/LegacyTune.app` in `LegacyTune-unsigned.ipa`, and uploads the IPA
-plus build logs as artifacts.
+(`workflow_dispatch`, Ubuntu) is a matrix over both slices. Each leg
+installs Theos plus its device SDK from theos/sdks (armv7: iPhoneOS
+9.3 SDK, deployment iOS 7.0; arm64: iPhoneOS 11.4 SDK, deployment
+iOS 11.0). Some SDK copies miss re-exported system libraries (the 9.3
+`libSystem.tbd` re-exports `/usr/lib/system/liblaunch.dylib`, which is
+missing from that SDK copy); `scripts/patch-sdk-stubs.py` creates
+minimal device `.tbd` stubs for such missing re-exports in the
+throwaway CI SDK copy so ld64 can resolve the chain (the real
+libraries exist on the device). Each leg builds `LegacyTune.app`,
+sets `MinimumOSVersion` for its slice (7.0 / 11.0), verifies the
+binary architecture, packages `Payload/LegacyTune.app` as
+`LegacyTune-armv7-unsigned.ipa` / `LegacyTune-arm64-unsigned.ipa`,
+and uploads the IPA plus build logs as artifacts
+(`LegacyTune-armv7-unsigned`, `LegacyTune-arm64-unsigned`).
 
-The IPA is **unsigned** (pseudo-signed with `ldid -S` only): install it on
+The IPAs are **unsigned** (pseudo-signed with `ldid -S` only): install it on
 a jailbroken device via AppSync Unified / IPA Installer. It is not signed
 with an Apple identity and cannot be installed via the App Store or on a
 non-jailbroken device.
