@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Static checks: required files, no secrets, no circumvention features."""
+import pathlib
+import plistlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+REQUIRED = [
+    "README.md", "LICENSE", "Makefile", "control",
+    "Resources/Info.plist", ".github/workflows/ci.yml",
+    "src/main.m", "src/LTAppDelegate.m", "src/LTSpotifyClient.m",
+    "src/LTDoHResolver.m", "src/LTViewControllers.m",
+]
+# Patterns that must never appear (secrets / circumvention implementations).
+FORBIDDEN = [
+    r"client_secret\s*=\s*['\"][^'\"]+",
+    r"BEGIN (RSA |EC )?PRIVATE KEY",
+    r"ghp_[A-Za-z0-9]{20,}",
+    r"widevine.*(bypass|decrypt|extract)",
+    r"adblock|ad-blocking implementation",
+]
+errors = []
+for rel in REQUIRED:
+    if not (ROOT / rel).is_file():
+        errors.append(f"missing {rel}")
+
+for path in ROOT.rglob("*"):
+    if path.is_file() and path.suffix in {".m", ".h", ".md", ".yml", ".py", ".plist", ""} \
+            and ".git" not in path.parts and path.name != "validate.py":
+        text = path.read_text(errors="ignore")
+        for pat in FORBIDDEN:
+            if re.search(pat, text, re.IGNORECASE):
+                errors.append(f"forbidden pattern {pat!r} in {path.relative_to(ROOT)}")
+
+try:
+    with open(ROOT / "Resources/Info.plist", "rb") as fh:
+        plist = plistlib.load(fh)
+    schemes = plist["CFBundleURLTypes"][0]["CFBundleURLSchemes"]
+    assert "legacytune" in schemes, "legacytune URL scheme missing"
+    assert plist["MinimumOSVersion"] == "7.0"
+except Exception as exc:  # noqa: BLE001
+    errors.append(f"Info.plist invalid: {exc}")
+
+makefile = (ROOT / "Makefile").read_text()
+if "armv7" not in makefile:
+    errors.append("Makefile does not pin armv7")
+
+client = (ROOT / "src/LTSpotifyClient.m").read_text()
+for needle in ["code_challenge_method=S256", "legacytune://callback",
+               "accounts.spotify.com/authorize", "api.spotify.com/v1"]:
+    if needle not in client:
+        errors.append(f"LTSpotifyClient.m missing {needle}")
+
+if errors:
+    print("VALIDATION FAILED:")
+    for e in errors:
+        print(" -", e)
+    sys.exit(1)
+print("validate.py: all static checks passed")
