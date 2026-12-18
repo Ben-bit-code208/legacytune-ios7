@@ -26,14 +26,19 @@ LegacyTune_FRAMEWORKS = UIKit Foundation AVFoundation Security
 # the arm64 slice does not rely on transitive framework linkage alone.
 # scripts/patch-sdk-stubs.py supplies the missing sub-library stubs in
 # the CI SDK copy (11.4 SDK: libdispatch/libclosure/libcommonCrypto/...).
-# arm64 additionally links -lclosure explicitly: in the 11.4 copy the
-# block symbols (__Block_object_assign, __NSConcreteGlobalBlock,
-# __NSConcreteStackBlock) did not resolve through libSystem's
-# re-exports alone. The patch script creates usr/lib/libclosure.tbd
-# (install-name /usr/lib/system/libclosure.dylib) in the CI SDK copy
-# so -lclosure finds it; armv7 is unchanged and does not link it.
+# arm64 additionally links -lclosure and -ldyld explicitly: in the
+# 11.4 copy the block symbols (__Block_object_assign,
+# __NSConcreteGlobalBlock, __NSConcreteStackBlock) and
+# dyld_stub_binder (lazy binding, run 50335493752) did not resolve
+# through libSystem's re-exports alone. The patch script creates
+# usr/lib/libclosure.tbd / usr/lib/libdyld.tbd (install-names under
+# /usr/lib/system/) in the CI SDK copy so -lclosure/-ldyld find
+# them. Staying on the 11.4 SDK (deployment iOS 11.0) instead of
+# jumping to theos/sdks 14.5/16.5: those exist, but newer .tbd
+# format/headers risk breaking the clang-11 Linux toolchain for
+# one missing symbol. armv7 is unchanged and links neither.
 ifeq ($(LT_ARCH),arm64)
-LegacyTune_LIBRARIES = System closure
+LegacyTune_LIBRARIES = System closure dyld
 else
 LegacyTune_LIBRARIES = System
 endif

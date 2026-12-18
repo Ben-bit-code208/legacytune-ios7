@@ -126,10 +126,17 @@ creates minimal device `.tbd` stubs for such missing re-exports in the
 throwaway CI SDK copy, listing the public GCD/blocks/CommonCrypto/
 stack-protector symbols the app references, so ld64 can resolve the
 chain (the real libraries exist on the device). The arm64 slice also
-links `-lclosure` explicitly (the script creates
-`usr/lib/libclosure.tbd` and `usr/lib/system/libclosure.tbd` stubs
-for it), because the block runtime symbols did not resolve through
-libSystem's re-exports alone in the 11.4 copy. The script never
+links `-lclosure` and `-ldyld` explicitly (the script creates
+`usr/lib/libclosure.tbd` / `usr/lib/libdyld.tbd` plus their
+`usr/lib/system/` counterparts), because the block runtime symbols
+and `dyld_stub_binder` (needed for lazy binding, run 50335493752)
+did not resolve through libSystem's re-exports alone in the 11.4
+copy. The arm64 slice deliberately stays on the 11.4 SDK with iOS
+11.0 deployment instead of jumping to a newer theos/sdks SDK
+(14.5/15.6/16.5 are available there): their newer `.tbd`
+format/headers are a risk with the clang-11 Linux toolchain, and a
+targeted libdyld stub fixes the one missing symbol. The armv7 slice
+(9.3 SDK, iOS 7.0) is unchanged. The script never
 modifies `libSystem.tbd` itself: appending an exports block to it
 broke both slices (run 50334616260), so known symbols only ever land
 in sub-library stubs. Each leg builds `LegacyTune.app`,
