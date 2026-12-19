@@ -1,4 +1,5 @@
 #import "LTDoHResolver.h"
+#import "LTURLLoadingCompat.h"
 
 @implementation LTDoHResolver
 + (LTDoHMode)mode { return [[NSUserDefaults standardUserDefaults] integerForKey:@"LTDoHMode"]; }
@@ -32,9 +33,9 @@
             userInfo:@{NSLocalizedDescriptionKey: @"DoH is off or custom URL is not https://"}]);
         return;
     }
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    NSMutableURLRequest *req = LTMutableURLRequestWithURL(url);
     [req setValue:@"application/dns-json" forHTTPHeaderField:@"Accept"];
-    [[[NSURLSession sharedSession] dataTaskWithRequest:req
+    [[LTSharedURLSession() dataTaskWithRequest:req
         completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
             NSString *result = nil;
             if (data) {

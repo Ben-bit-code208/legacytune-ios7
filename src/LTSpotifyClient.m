@@ -1,4 +1,5 @@
 #import "LTSpotifyClient.h"
+#import "LTURLLoadingCompat.h"
 #import <CommonCrypto/CommonDigest.h>
 #import <Security/Security.h>
 
@@ -67,12 +68,12 @@ static NSString *LTRandomURLSafe(NSUInteger bytes) {
     return [NSURL URLWithString:url];
 }
 - (void)tokenRequestWithBody:(NSString *)body completion:(LTJSONCompletion)completion {
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
-        [NSURL URLWithString:@"https://accounts.spotify.com/api/token"]];
+    NSMutableURLRequest *req = LTMutableURLRequestWithURL(
+        [NSURL URLWithString:@"https://accounts.spotify.com/api/token"]);
     req.HTTPMethod = @"POST";
     [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
     req.HTTPBody = [body dataUsingEncoding:NSUTF8StringEncoding];
-    [[[NSURLSession sharedSession] dataTaskWithRequest:req
+    [[LTSharedURLSession() dataTaskWithRequest:req
         completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
             id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
             if (!error && [json isKindOfClass:[NSDictionary class]] && json[@"access_token"]) {
@@ -135,13 +136,13 @@ static NSString *LTRandomURLSafe(NSUInteger bytes) {
         dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, err); });
         return;
     }
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
-        [NSURL URLWithString:[base stringByAppendingString:path]]];
+    NSMutableURLRequest *req = LTMutableURLRequestWithURL(
+        [NSURL URLWithString:[base stringByAppendingString:path]]);
     req.HTTPMethod = @"POST";
     req.timeoutInterval = 15;
     [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     req.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
-    [[[NSURLSession sharedSession] dataTaskWithRequest:req
+    [[LTSharedURLSession() dataTaskWithRequest:req
         completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
             id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
             NSError *err = error;
@@ -184,15 +185,15 @@ static NSString *LTRandomURLSafe(NSUInteger bytes) {
 - (void)api:(NSString *)method path:(NSString *)path body:(NSDictionary *)body
  retry:(BOOL)retry completion:(LTJSONCompletion)completion {
     NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kAccessTokenKey];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
-        [NSURL URLWithString:[@"https://api.spotify.com/v1" stringByAppendingString:path]]];
+    NSMutableURLRequest *req = LTMutableURLRequestWithURL(
+        [NSURL URLWithString:[@"https://api.spotify.com/v1" stringByAppendingString:path]]);
     req.HTTPMethod = method;
     if (token.length) [req setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
     if (body) {
         [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
         req.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
     }
-    [[[NSURLSession sharedSession] dataTaskWithRequest:req
+    [[LTSharedURLSession() dataTaskWithRequest:req
         completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
             NSInteger status = [(NSHTTPURLResponse *)resp statusCode];
             if (status == 401 && retry) {
