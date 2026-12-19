@@ -13,6 +13,7 @@ REQUIRED = [
     "src/main.m", "src/LTAppDelegate.m", "src/LTSpotifyClient.m",
     "pair-server/pair_server.py", "pair-server/README.md",
     "src/LTDoHResolver.m", "src/LTViewControllers.m",
+    "src/LTURLLoadingCompat.h", "src/LTURLLoadingCompat.m",
     "entitlements.plist", "Resources/Icon.png", "Resources/Icon@2x.png",
     "Resources/Icon-60@2x.png", "Resources/Default-568h@2x.png",
 ]
@@ -64,6 +65,26 @@ for needle in ["matrix", "LegacyTune-armv7-unsigned",
                "GITHUB_PATH", "command -v ldid"]:
     if needle not in workflow:
         errors.append(f"build-ipa.yml missing {needle}")
+
+# dyld regression (iPhone 4 / iOS 7): direct NSMutableURLRequest /
+# NSURLSession class references bind to CFNetwork via the 9.3 SDK
+# stubs, but those classes live in Foundation on iOS 7. Runtime
+# lookup only; CFNetwork must not be linked explicitly either.
+for path in sorted((ROOT / "src").glob("*.m")):
+    code = re.sub(r"//[^\n]*", "", path.read_text())
+    for bad in ["[NSMutableURLRequest", "[NSURLSession"]:
+        if bad in code:
+            errors.append(f"direct {bad} reference in {path.name} "
+                          "(use LTURLLoadingCompat)")
+compat = (ROOT / "src/LTURLLoadingCompat.m").read_text()
+for needle in ['NSClassFromString(@"NSMutableURLRequest")',
+               'NSClassFromString(@"NSURLSession")']:
+    if needle not in compat:
+        errors.append(f"LTURLLoadingCompat.m missing {needle}")
+frameworks = re.search(r"^LegacyTune_FRAMEWORKS\s*=\s*(.+)$",
+                       makefile, re.M)
+if not frameworks or "CFNetwork" in frameworks.group(1).split():
+    errors.append("Makefile must not link CFNetwork explicitly")
 
 client = (ROOT / "src/LTSpotifyClient.m").read_text()
 for needle in ["code_challenge_method=S256", "legacytune://callback",
