@@ -20,7 +20,15 @@ include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = LegacyTune
 LegacyTune_FILES = $(wildcard src/*.m)
-LegacyTune_FRAMEWORKS = UIKit Foundation AVFoundation Security
+# Foundation first, and deliberately NO CFNetwork here: with the 9.3
+# SDK stubs, direct NSMutableURLRequest/NSURLSession class references
+# bind to CFNetwork ("Expected in: CFNetwork"), but on iOS 7 those
+# classes live in Foundation, so dyld killed the app at launch
+# (iPhone 4, iOS 7). The code therefore looks both classes up via
+# NSClassFromString (src/LTURLLoadingCompat.h) and emits no
+# _OBJC_CLASS_$_ symbols for them; linking CFNetwork explicitly or
+# reordering frameworks would not change the stub attribution.
+LegacyTune_FRAMEWORKS = Foundation UIKit AVFoundation Security
 # GCD, blocks runtime, CommonCrypto and the stack protector all live in
 # libSystem (via its re-exported sub-libraries); link it explicitly so
 # the arm64 slice does not rely on transitive framework linkage alone.

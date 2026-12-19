@@ -106,6 +106,17 @@ The `Makefile` derives SDK, deployment target and the explicit
 `armv7`), so the linker does not treat the output as a simulator
 binary.
 
+One armv7/iOS 7 trap: `NSMutableURLRequest` and `NSURLSession` must
+not be referenced directly. Built against the 9.3 SDK stubs, their
+`_OBJC_CLASS_$_` symbols bind to CFNetwork, but on iOS 7 those classes
+live in Foundation, so dyld killed the app at launch ("Symbol not
+found: _OBJC_CLASS_$_NSMutableURLRequest, Expected in: CFNetwork",
+verified on iPhone 4). `src/LTURLLoadingCompat.h` resolves both
+classes via `NSClassFromString` instead, which emits no class symbol;
+CFNetwork is deliberately not linked explicitly. A bind-opcode audit
+of the armv7 IPA confirmed these were the only two CFNetwork-bound
+symbols.
+
 ## CI
 
 Public repo: GitHub Actions (`.github/workflows/ci.yml`) runs on Ubuntu:
